@@ -1,10 +1,29 @@
 ﻿import { Controller, OnStart } from "@flamework/core";
 
+import { attachFriendList } from "../friend-list";
+
+function addInviteButton(panel: Frame, player: Player) {
+	const button = new Instance("TextButton", panel);
+	button.Name = "InviteFriends";
+	button.Position = UDim2.fromOffset(12, 120);
+	button.Size = UDim2.fromOffset(144, 44);
+	button.BackgroundColor3 = Color3.fromRGB(25, 23, 49);
+	button.BackgroundTransparency = 0.24;
+	button.Font = Enum.Font.GothamMedium;
+	button.TextSize = 15;
+	button.TextColor3 = Color3.fromRGB(231, 234, 245);
+	button.Text = "+  Invite friends";
+	new Instance("UICorner", button).CornerRadius = new UDim(0, 14);
+
+	attachFriendList(button, player);
+}
+
 @Controller()
 export class CurrencyController implements OnStart {
 	onStart() {
 		const player = game.GetService("Players").LocalPlayer;
 		const gui = new Instance("ScreenGui");
+		gui.AutoLocalize = false;
 		gui.Name = "CurrencyHUD";
 		gui.ResetOnSpawn = false;
 		gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets;
@@ -12,7 +31,7 @@ export class CurrencyController implements OnStart {
 		const panel = new Instance("Frame");
 		panel.Name = "Balances";
 		panel.BackgroundTransparency = 1;
-		panel.Size = UDim2.fromOffset(188, 112);
+		panel.Size = UDim2.fromOffset(188, 164);
 		panel.Parent = gui;
 		const scale = new Instance("UIScale", panel);
 		const resize = () => {
@@ -68,14 +87,15 @@ export class CurrencyController implements OnStart {
 				const amount = player.GetAttribute(key);
 				const failed = player.GetAttribute("CurrencyError") === true;
 				label.Text = failed && amount !== undefined ? title + " ⚠" : title;
-				value.Text = amount !== undefined ? tostring(amount) : failed ? "Нет данных" : "…";
+				value.Text = amount !== undefined ? tostring(amount) : failed ? "Unavailable" : "…";
 			};
 			player.GetAttributeChangedSignal(key).Connect(refresh);
 			player.GetAttributeChangedSignal("CurrencyError").Connect(refresh);
 			refresh();
 		};
-		addRow("Coins", "Монеты", Color3.fromRGB(255, 197, 50), 12);
-		addRow("Gems", "Кристаллы", Color3.fromRGB(85, 229, 255), 66);
+		addRow("Coins", "Coins", Color3.fromRGB(255, 197, 50), 12);
+		addRow("Gems", "Gems", Color3.fromRGB(85, 229, 255), 66);
+		addInviteButton(panel, player);
 		gui.Parent = player.WaitForChild("PlayerGui");
 		gui.GetPropertyChangedSignal("AbsoluteSize").Connect(resize);
 		resize();

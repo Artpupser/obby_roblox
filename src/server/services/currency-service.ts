@@ -6,6 +6,7 @@ const storeName = game.GetService("RunService").IsStudio() ? "CurrencyStudio_v1"
 
 type Currency = "Coins" | "Gems";
 interface Wallet {
+	playedSeconds?: number;
 	Coins: number;
 	Gems: number;
 	owner: string;
@@ -19,6 +20,7 @@ function validAmount(value: unknown): value is number {
 function validWallet(value: unknown): value is Wallet {
 	return (
 		typeIs(value, "table") &&
+		(!("playedSeconds" in value) || validAmount(value.playedSeconds)) &&
 		"Coins" in value &&
 		validAmount(value.Coins) &&
 		"Gems" in value &&
@@ -59,9 +61,13 @@ export class CurrencyService implements OnStart {
 	private run(player: Player) {
 		if (this.closing || this.active.has(player)) return;
 		this.active.add(player);
+		const joined = os.time();
 		const owner = game.GetService("HttpService").GenerateGUID(false);
 		const wallet = this.update(player, owner);
 		if (wallet) {
+			// Share the session lease and autosave with balances. Older saves have no playtime.
+			const origin = joined - (wallet.playedSeconds ?? 0);
+			player.SetAttribute("PlaytimeOrigin", origin);
 			this.wallets.set(player, wallet);
 			player.SetAttribute("Coins", wallet.Coins);
 			player.SetAttribute("Gems", wallet.Gems);
@@ -69,6 +75,7 @@ export class CurrencyService implements OnStart {
 			while (!this.closing && player.Parent === players) {
 				task.wait(0.5);
 				if (os.time() >= nextSave && !this.closing && player.Parent === players) {
+					wallet.playedSeconds = os.time() - origin;
 					const saved = this.update(player, owner, wallet);
 					player.SetAttribute("CurrencyError", saved === undefined);
 					if (saved) wallet.expires = saved.expires;
@@ -76,6 +83,7 @@ export class CurrencyService implements OnStart {
 				}
 			}
 			this.wallets.delete(player);
+			wallet.playedSeconds = os.time() - origin;
 			this.update(player, owner, wallet, true);
 		} else {
 			player.SetAttribute("CurrencyError", true);
@@ -98,6 +106,7 @@ export class CurrencyService implements OnStart {
 					return $tuple({
 						Coins: balance?.Coins ?? 0,
 						Gems: balance?.Gems ?? 0,
+						playedSeconds: balance?.playedSeconds ?? 0,
 						owner: release ? "" : owner,
 						expires: release ? 0 : os.time() + 180,
 					});
