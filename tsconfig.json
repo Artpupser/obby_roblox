@@ -13,6 +13,8 @@
 		"forceConsistentCasingInFileNames": true,
 		"moduleDetection": "force",
 		"strict": true,
+		// Flamework pulls in legacy @rbxts/t and incompatible @rbxts/services declarations.
+		"skipLibCheck": true,
 		"target": "ESNext",
 		"typeRoots": ["node_modules/@rbxts", "node_modules/@flamework"],
 

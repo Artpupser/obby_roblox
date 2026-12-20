@@ -1,234 +1,333 @@
+import React from "@rbxts/react";
+import { useDebounceEffect, useEventListener, useLatestCallback } from "@rbxts/pretty-react-hooks";
+import { Avatar, Button, corner, h, Label, ModalPanel, Screen } from "./ui/components";
+import { useScreenSize } from "./ui/hooks";
+import { friendLayout, nextPageLimit } from "./ui/layout";
+import { colors } from "./ui/theme";
+import { friendListStatus, friendRowState } from "./ui/friend-state";
+
 const players = game.GetService("Players");
 const social = game.GetService("SocialService");
-const slate = Color3.fromRGB(36, 45, 73);
-const white = Color3.fromRGB(240, 244, 255);
-const cyan = Color3.fromRGB(85, 229, 255);
+const input = game.GetService("UserInputService");
+
 interface Friend {
 	Id: number;
 	Username: string;
 }
 
-function action(parent: Instance, title: string, x: number, y: number, width: number) {
-	const item = new Instance("TextButton", parent);
-	item.Text = title;
-	item.Size = UDim2.fromOffset(width, 42);
-	item.Position = UDim2.fromOffset(x, y);
-	item.BackgroundColor3 = slate;
-	item.TextColor3 = white;
-	item.Font = Enum.Font.GothamMedium;
-	item.TextSize = 15;
-	new Instance("UICorner", item);
-	return item;
+interface FriendRowProps {
+	id: number;
+	username: string;
+	index: number;
+	status: string;
+	disabled: boolean;
+	onInvite: (id: number) => void;
 }
 
-export function attachFriendList(trigger: TextButton, player: Player) {
-	const gui = new Instance("ScreenGui");
-	gui.Name = "FriendList";
-	gui.Enabled = false;
-	gui.ResetOnSpawn = false;
-	gui.AutoLocalize = false;
-	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets;
-	gui.DisplayOrder = 12;
-	gui.Parent = player.WaitForChild("PlayerGui");
-	const backdrop = new Instance("TextButton", gui);
-	backdrop.Size = UDim2.fromScale(1, 1);
-	backdrop.Text = "";
-	backdrop.BackgroundTransparency = 0.8;
-	backdrop.BackgroundColor3 = Color3.fromRGB(0, 0, 0);
-	backdrop.AutoButtonColor = false;
-	const card = new Instance("Frame", gui);
-	card.Active = true;
-	card.AnchorPoint = new Vector2(0.5, 0.5);
-	card.Position = UDim2.fromScale(0.5, 0.5);
-	card.BackgroundColor3 = Color3.fromRGB(18, 23, 42);
-	new Instance("UICorner", card).CornerRadius = new UDim(0, 18);
-	const scale = new Instance("UIScale", card);
-	const resize = () => {
-		scale.Scale = math.clamp((gui.AbsoluteSize.X - 20) / 408, 0.5, 1);
-		card.Size = UDim2.fromOffset(408, math.min(490, (gui.AbsoluteSize.Y - 16) / scale.Scale));
-	};
-	gui.GetPropertyChangedSignal("AbsoluteSize").Connect(resize);
-	const heading = new Instance("TextLabel", card);
-	heading.Position = UDim2.fromOffset(20, 8);
-	heading.Size = UDim2.fromOffset(300, 42);
-	heading.BackgroundTransparency = 1;
-	heading.TextXAlignment = Enum.TextXAlignment.Left;
-	heading.Text = "Invite friends";
-	heading.Font = Enum.Font.GothamBold;
-	heading.TextSize = 20;
-	heading.TextColor3 = white;
-	const close = action(card, "×", 356, 7, 44);
-	close.BackgroundTransparency = 1;
-	close.TextSize = 26;
-	const search = new Instance("TextBox", card);
-	search.Name = "Search";
-	search.Position = UDim2.fromOffset(16, 56);
-	search.Size = UDim2.fromOffset(376, 42);
-	search.Text = "";
-	search.PlaceholderText = "Search by username";
-	search.PlaceholderColor3 = Color3.fromRGB(177, 190, 214);
-	search.BackgroundColor3 = slate;
-	search.TextColor3 = white;
-	search.TextSize = 16;
-	search.Font = Enum.Font.GothamMedium;
-	search.ClearTextOnFocus = false;
-	new Instance("UICorner", search);
-	const list = new Instance("ScrollingFrame", card);
-	list.Position = UDim2.fromOffset(16, 110);
-	list.Size = new UDim2(1, -32, 1, -124);
-	list.BackgroundTransparency = 1;
-	list.BorderSizePixel = 0;
-	list.ScrollBarThickness = 4;
-	list.ScrollBarImageColor3 = cyan;
-	list.ScrollingDirection = Enum.ScrollingDirection.Y;
-	const sent = new Set<number>();
-	let pending: number | undefined;
-	let friends: Friend[] = [];
-	let loading = false;
-	let failed = false;
-	let expires = 0;
-	let limit = 25;
+// Stable keys and memoization reuse existing rows when an invite state changes.
+const FriendRow = React.memo((props: FriendRowProps) =>
+	h(
+		"frame",
+		{
+			BackgroundTransparency: 1,
+			Size: UDim2.fromOffset(368, 56),
+			LayoutOrder: props.index,
+		},
+		h(Avatar, { userId: props.id, position: UDim2.fromOffset(2, 6), size: 44 }),
+		h(Label, {
+			text: "@" + props.username,
+			position: UDim2.fromOffset(58, 0),
+			size: UDim2.fromOffset(208, 56),
+			color: colors.light,
+			font: Enum.Font.GothamMedium,
+			align: Enum.TextXAlignment.Left,
+			truncate: true,
+		}),
+		h(Button, {
+			text: props.status,
+			position: UDim2.fromOffset(272, 7),
+			size: UDim2.fromOffset(96, 42),
+			disabled: props.disabled,
+			color: props.disabled ? colors.light : colors.cyan,
+			onActivated: () => props.onInvite(props.id),
+		}),
+	),
+);
 
-	function invite(id: number) {
-		if (pending !== undefined || sent.has(id) || players.GetPlayerByUserId(id)) return;
-		pending = id;
-		render();
-		const [ok, opened] = pcall(() => {
-			if (!social.CanSendGameInviteAsync(player, id) || !gui.Enabled || pending !== id) return false;
-			const options = new Instance("ExperienceInviteOptions");
-			options.InviteUser = id;
-			social.PromptGameInvite(player, options);
-			return true;
-		});
-		if ((!ok || !opened) && pending === id) {
-			pending = undefined;
-			heading.Text = "Invite unavailable";
-			render();
-			task.delay(3, () => {
-				heading.Text = "Invite friends";
+interface FriendListProps {
+	player: Player;
+	enabled: boolean;
+	onClose: () => void;
+}
+
+export function FriendList({ player, enabled, onClose }: FriendListProps) {
+	const [screenRef, viewport] = useScreenSize();
+	const listRef = React.useRef<ScrollingFrame>();
+	const [friends, setFriends] = React.useState<Friend[]>([]);
+	const [search, setSearch] = React.useState("");
+	const [query, setQuery] = React.useState("");
+	const [limit, setLimit] = React.useState(25);
+	const [loading, setLoading] = React.useState(false);
+	const [failed, setFailed] = React.useState(false);
+	const [pending, setPending] = React.useState<number>();
+	const [heading, setHeading] = React.useState("Invite friends");
+	const [, setRevision] = React.useState(0);
+	const sent = React.useRef(new Set<number>());
+	const loadingRef = React.useRef(false);
+	const expires = React.useRef(0);
+	const pendingRef = React.useRef<number>();
+	const promptOpen = React.useRef(false);
+	const inviteGeneration = React.useRef(0);
+	const headingGeneration = React.useRef(0);
+	const alive = React.useRef(true);
+	const isOpen = React.useRef(enabled);
+	isOpen.current = enabled;
+
+	React.useEffect(() => {
+		alive.current = true;
+		return () => {
+			alive.current = false;
+			inviteGeneration.current++;
+			headingGeneration.current++;
+		};
+	}, []);
+
+	const resetScroll = () => {
+		if (listRef.current) listRef.current.CanvasPosition = Vector2.zero;
+	};
+	const loadFriends = useLatestCallback(() => {
+		if (loadingRef.current || !alive.current) return;
+		loadingRef.current = true;
+		setLoading(true);
+		setFailed(false);
+		setFriends([]);
+		task.spawn(() => {
+			const loaded: Friend[] = [];
+			const [ok] = pcall(() => {
+				const pages = players.GetFriendsAsync(player.UserId);
+				for (;;) {
+					for (const friend of pages.GetCurrentPage()) loaded.push(friend);
+					if (pages.IsFinished) break;
+					pages.AdvanceToNextPageAsync();
+				}
 			});
-		}
-	}
-
-	function render() {
-		if (!gui.Enabled) return;
-		list.ClearAllChildren();
-		const query = search.Text.lower();
-		let count = 0;
-		let more = false;
-		for (const friend of friends) {
-			if (query !== "" && friend.Username.lower().find(query, 1, true)[0] === undefined) continue;
-			if (count >= limit) {
-				more = true;
-				break;
-			}
-			const id = friend.Id;
-			const row = new Instance("Frame", list);
-			row.BackgroundTransparency = 1;
-			row.Size = UDim2.fromOffset(368, 56);
-			row.Position = UDim2.fromOffset(0, count * 58);
-			count++;
-			const avatar = new Instance("ImageLabel", row);
-			avatar.Position = UDim2.fromOffset(2, 6);
-			avatar.Size = UDim2.fromOffset(44, 44);
-			avatar.BackgroundColor3 = slate;
-			avatar.Image = `rbxthumb://type=AvatarHeadShot&id=${id}&w=100&h=100`;
-			new Instance("UICorner", avatar).CornerRadius = new UDim(0.5, 0);
-			const name = new Instance("TextLabel", row);
-			name.Position = UDim2.fromOffset(58, 0);
-			name.Size = UDim2.fromOffset(208, 56);
-			name.BackgroundTransparency = 1;
-			name.TextXAlignment = Enum.TextXAlignment.Left;
-			name.TextTruncate = Enum.TextTruncate.AtEnd;
-			name.Text = "@" + friend.Username;
-			name.TextColor3 = white;
-			name.Font = Enum.Font.GothamMedium;
-			name.TextSize = 15;
-			const here = players.GetPlayerByUserId(id) !== undefined;
-			const button = action(
-				row,
-				here ? "In game" : sent.has(id) ? "Invited" : pending === id ? "Checking…" : "Invite",
-				272,
-				7,
-				96,
-			);
-			button.Active = !here && !sent.has(id) && pending === undefined;
-			button.AutoButtonColor = button.Active;
-			button.TextColor3 = button.Active ? cyan : white;
-			if (button.Active) button.Activated.Connect(() => invite(id));
-		}
-		const status = loading
-			? "Loading friends…"
-			: failed
-			? "Couldn't load friends · Retry"
-			: more
-			? "Show more"
-			: count === 0
-			? friends.isEmpty()
-				? "No friends to invite"
-				: "No matching friends"
-			: "";
-		if (status !== "") {
-			const footer = action(list, status, 0, count * 58, 368);
-			if (failed) footer.Activated.Connect(loadFriends);
-			else if (more)
-				footer.Activated.Connect(() => {
-					limit += 25;
-					render();
-				});
-			else {
-				footer.BackgroundTransparency = 1;
-				footer.AutoButtonColor = false;
-			}
-			count++;
-		}
-		list.CanvasSize = UDim2.fromOffset(0, count * 58);
-	}
-
-	function loadFriends() {
-		if (loading) return;
-		loading = true;
-		failed = false;
-		friends = [];
-		render();
-		const [ok] = pcall(() => {
-			const pages = players.GetFriendsAsync(player.UserId);
-			for (;;) {
-				for (const friend of pages.GetCurrentPage()) friends.push(friend);
-				if (pages.IsFinished) break;
-				pages.AdvanceToNextPageAsync();
+			loadingRef.current = false;
+			if (!alive.current) return;
+			setLoading(false);
+			setFailed(!ok);
+			if (ok) {
+				expires.current = os.clock() + 60;
+				setFriends(loaded);
 			}
 		});
-		loading = false;
-		failed = !ok;
-		if (ok) expires = os.clock() + 60;
-		render();
-	}
+	});
 
-	social.GameInvitePromptClosed.Connect((sender, ids) => {
-		if (sender !== player || pending === undefined) return;
-		for (const id of ids) sent.add(id);
-		pending = undefined;
-		render();
+	React.useEffect(() => {
+		if (!enabled) return;
+		setSearch("");
+		setQuery("");
+		setLimit(25);
+		resetScroll();
+		if (os.clock() >= expires.current) loadFriends();
+	}, [enabled, player]);
+
+	// The input updates immediately; only filtering and rebuilding the result array wait.
+	useDebounceEffect(
+		() => {
+			setQuery(search.lower());
+			setLimit(25);
+			resetScroll();
+		},
+		[search],
+		{ wait: 0.15 },
+	);
+
+	const close = useLatestCallback(() => {
+		isOpen.current = false;
+		// Invalidate outstanding eligibility checks, but retain an already opened prompt
+		// until the platform sends its closure event.
+		if (!promptOpen.current) {
+			inviteGeneration.current++;
+			pendingRef.current = undefined;
+			setPending(undefined);
+		}
+		onClose();
 	});
-	const hide = () => {
-		gui.Enabled = false;
-		pending = undefined;
-	};
-	backdrop.Activated.Connect(hide);
-	close.Activated.Connect(hide);
-	search.GetPropertyChangedSignal("Text").Connect(() => {
-		limit = 25;
-		list.CanvasPosition = Vector2.zero;
-		render();
+
+	const invite = useLatestCallback((id: number) => {
+		if (
+			!isOpen.current ||
+			pendingRef.current !== undefined ||
+			sent.current.has(id) ||
+			players.GetPlayerByUserId(id)
+		)
+			return;
+		const generation = ++inviteGeneration.current;
+		pendingRef.current = id;
+		setPending(id);
+		task.spawn(() => {
+			const [ok, opened] = pcall(() => {
+				if (!social.CanSendGameInviteAsync(player, id)) return false;
+				if (
+					!alive.current ||
+					!isOpen.current ||
+					generation !== inviteGeneration.current ||
+					pendingRef.current !== id ||
+					players.GetPlayerByUserId(id)
+				)
+					return false;
+				const options = new Instance("ExperienceInviteOptions");
+				options.InviteUser = id;
+				promptOpen.current = true;
+				social.PromptGameInvite(player, options);
+				return true;
+			});
+			if (!alive.current || generation !== inviteGeneration.current || pendingRef.current !== id) return;
+			if (!ok || !opened) {
+				promptOpen.current = false;
+				pendingRef.current = undefined;
+				setPending(undefined);
+				setHeading("Invite unavailable");
+				const message = ++headingGeneration.current;
+				task.delay(3, () => {
+					if (alive.current && message === headingGeneration.current) setHeading("Invite friends");
+				});
+			}
+		});
 	});
-	trigger.Activated.Connect(() => {
-		search.Text = "";
-		limit = 25;
-		list.CanvasPosition = Vector2.zero;
-		gui.Enabled = true;
-		resize();
-		if (!loading && os.clock() >= expires) loadFriends();
-		else render();
+
+	useEventListener(social.GameInvitePromptClosed, (sender, ids) => {
+		if (sender !== player || !promptOpen.current) return;
+		for (const id of ids) sent.current.add(id);
+		promptOpen.current = false;
+		pendingRef.current = undefined;
+		inviteGeneration.current++;
+		setPending(undefined);
+		setRevision((value) => value + 1);
 	});
+	useEventListener(players.PlayerAdded, () => setRevision((value) => value + 1), { connected: enabled });
+	useEventListener(players.PlayerRemoving, () => setRevision((value) => value + 1), { connected: enabled });
+	useEventListener(
+		input.InputBegan,
+		(event, processed) => {
+			if (!processed && (event.KeyCode === Enum.KeyCode.ButtonB || event.KeyCode === Enum.KeyCode.Escape))
+				close();
+		},
+		{ connected: enabled },
+	);
+
+	const matches = React.useMemo(
+		() => friends.filter((friend) => query === "" || friend.Username.lower().find(query, 1, true)[0] !== undefined),
+		[friends, query],
+	);
+	const visible = React.useMemo(() => {
+		const page: Friend[] = [];
+		if (enabled) {
+			for (const friend of matches) {
+				if (page.size() >= limit) break;
+				page.push(friend);
+			}
+		}
+		return page;
+	}, [matches, limit, enabled]);
+	const more = matches.size() > limit;
+	const status = friendListStatus(loading, failed, friends.size(), matches.size(), limit);
+	const layout = friendLayout(viewport.X, viewport.Y);
+
+	return h(
+		Screen,
+		{ name: "FriendList", enabled, order: 12, screenRef },
+		h("textbutton", {
+			key: "Backdrop",
+			Text: "",
+			Size: UDim2.fromScale(1, 1),
+			BackgroundTransparency: 0.8,
+			BackgroundColor3: colors.black,
+			AutoButtonColor: false,
+			Selectable: false,
+			Event: { Activated: close },
+		}),
+		h(
+			ModalPanel,
+			{ key: "Card", width: 408, height: layout.height, scale: layout.scale },
+			h(Label, {
+				text: heading,
+				position: UDim2.fromOffset(20, 8),
+				size: UDim2.fromOffset(300, 42),
+				textSize: 20,
+				color: colors.light,
+				align: Enum.TextXAlignment.Left,
+			}),
+			h(Button, {
+				text: "×",
+				position: UDim2.fromOffset(356, 7),
+				size: UDim2.fromOffset(44, 42),
+				transparency: 1,
+				textSize: 26,
+				onActivated: close,
+			}),
+			h(
+				"textbox",
+				{
+					key: "Search",
+					Position: UDim2.fromOffset(16, 56),
+					Size: UDim2.fromOffset(376, 42),
+					Text: search,
+					PlaceholderText: "Search by username",
+					PlaceholderColor3: colors.muted,
+					BackgroundColor3: colors.slate,
+					TextColor3: colors.light,
+					TextSize: 16,
+					Font: Enum.Font.GothamMedium,
+					ClearTextOnFocus: false,
+					Change: { Text: (box: TextBox) => setSearch(box.Text) },
+				},
+				corner(),
+			),
+			h(
+				"scrollingframe",
+				{
+					key: "FriendRows",
+					ref: listRef,
+					Position: UDim2.fromOffset(16, 110),
+					Size: new UDim2(1, -32, 1, -124),
+					BackgroundTransparency: 1,
+					BorderSizePixel: 0,
+					ScrollBarThickness: 4,
+					ScrollBarImageColor3: colors.cyan,
+					ScrollingDirection: Enum.ScrollingDirection.Y,
+					AutomaticCanvasSize: Enum.AutomaticSize.Y,
+					CanvasSize: UDim2.fromOffset(0, 0),
+				},
+				h("uilistlayout", { SortOrder: Enum.SortOrder.LayoutOrder, Padding: new UDim(0, 2) }),
+				visible.map((friend, index) => {
+					const here = players.GetPlayerByUserId(friend.Id) !== undefined;
+					const invited = sent.current.has(friend.Id);
+					return h(FriendRow, {
+						key: tostring(friend.Id),
+						id: friend.Id,
+						username: friend.Username,
+						index,
+						...friendRowState(friend.Id, here, invited, pending),
+						onInvite: invite,
+					});
+				}),
+				enabled && status !== ""
+					? h(Button, {
+							key: "Status",
+							text: status,
+							size: UDim2.fromOffset(368, 42),
+							layoutOrder: 100000,
+							disabled: !failed && !more,
+							transparency: failed || more ? 0 : 1,
+							onActivated: failed
+								? loadFriends
+								: more
+								? () => setLimit((value) => nextPageLimit(value, matches.size()))
+								: undefined,
+					  })
+					: undefined,
+			),
+		),
+	);
 }

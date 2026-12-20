@@ -5,7 +5,14 @@
   "main": "index.js",
   "scripts": {
     "build": "rbxtsc",
-    "watch": "rbxtsc -w"
+    "watch": "rbxtsc -w",
+    "ai:map": "node scripts/ai-context.cjs map",
+    "ai:search": "node scripts/ai-context.cjs search",
+    "ai:context": "node scripts/ai-context.cjs context",
+    "ai:stats": "node scripts/ai-context.cjs stats",
+    "ai:bench": "node scripts/ai-context.cjs bench",
+    "ai:test": "node --test scripts/ai-context.test.cjs",
+    "ui:test": "node --test scripts/ui.test.cjs"
   },
   "keywords": [],
   "author": "",
@@ -19,6 +26,8 @@
     "eslint-config-prettier": "^8.3.0",
     "eslint-plugin-prettier": "^3.4.0",
     "eslint-plugin-roblox-ts": "^0.0.30",
+    "gpt-tokenizer": "4.1.2",
+    "minisearch": "7.2.0",
     "prettier": "^2.3.2",
     "rbxts-transformer-flamework": "^1.2.2",
     "roblox-ts": "^2.3.0",
@@ -27,6 +36,10 @@
   "dependencies": {
     "@flamework/components": "^1.2.2",
     "@flamework/core": "^1.2.2",
-    "@flamework/networking": "^1.2.2"
+    "@flamework/networking": "^1.2.2",
+    "@rbxts/janitor": "1.18.3-ts.0",
+    "@rbxts/pretty-react-hooks": "0.7.0",
+    "@rbxts/react": "17.3.13-ts.1",
+    "@rbxts/react-roblox": "17.3.13-ts.1"
   }
 }
