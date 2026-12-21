@@ -1,6 +1,14 @@
 import { OnStart, Service } from "@flamework/core";
 import { GridOccupancy } from "../level-generation/grid-occupancy";
 import { levelConfig } from "../level-generation/level-config";
+import { getLevelRecipe, LevelRecipe } from "../level-generation/level-recipes";
+import {
+	currentJumpProfile,
+	hasShortcut,
+	landingSurfaces,
+	moduleSurfaces,
+	RouteSection,
+} from "../level-generation/shortcut-validation";
 
 const storage = game.GetService("ServerStorage");
 const workspace = game.GetService("Workspace");
@@ -58,6 +66,12 @@ function showDebug(model: Model, id: string, enabled: boolean) {
 			? Color3.fromRGB(150, 70, 220)
 			: id === "Module_Turn"
 			? Color3.fromRGB(245, 145, 35)
+			: id === "Module_Zigzag"
+			? Color3.fromRGB(30, 200, 190)
+			: id === "Module_BalanceBeam"
+			? Color3.fromRGB(240, 90, 150)
+			: id === "Module_PrecisionJump"
+			? Color3.fromRGB(160, 205, 45)
 			: Color3.fromRGB(165, 165, 165);
 	const geometry = model.FindFirstChild("Geometry");
 	assert(geometry, `${id} is missing Geometry`);
@@ -87,20 +101,93 @@ function landing(name: string, marker: CFrame, offset: number, parent: Model) {
 	return part;
 }
 
+function candidateOrder(
+	catalog: ModuleTemplate[],
+	previousId: string | undefined,
+	random: Random,
+	preferForward: boolean,
+	index: number,
+) {
+	const shuffled = [...catalog];
+	for (let index = shuffled.size() - 1; index > 0; index--) {
+		const choice = random.NextInteger(0, index);
+		const selected = shuffled[index];
+		shuffled[index] = shuffled[choice];
+		shuffled[choice] = selected;
+	}
+	if (!preferForward)
+		return [
+			...shuffled.filter((item) => item.id !== previousId),
+			...shuffled.filter((item) => item.id === previousId),
+		];
+	const travelsForward = (item: ModuleTemplate) =>
+		getMarker(item.model, "Entry").CFrame.RightVector.Dot(getMarker(item.model, "Exit").CFrame.RightVector) >= 0.9;
+	const preferredDirection = shuffled.filter((item) => travelsForward(item) === (index !== 1));
+	const otherDirection = shuffled.filter((item) => travelsForward(item) !== (index !== 1));
+	return [
+		...preferredDirection.filter((item) => item.id !== previousId),
+		...preferredDirection.filter((item) => item.id === previousId),
+		...otherDirection.filter((item) => item.id !== previousId),
+		...otherDirection.filter((item) => item.id === previousId),
+	];
+}
+
+function recipeCatalogs(recipe: LevelRecipe, catalog: ModuleTemplate[], referenceOnly: boolean) {
+	assert(recipe.slots.size() >= 1 && recipe.slots.size() <= 100, "Invalid recipe slot count");
+	return recipe.slots.map((slot, index) => {
+		const reference = catalog.find((item) => item.id === slot.reference);
+		assert(reference, `${recipe.id} slot ${index + 1}: unknown reference ${slot.reference}`);
+		const ids = [slot.reference, ...slot.alternatives];
+		assert(new Set(ids).size() === ids.size(), `${recipe.id} slot ${index + 1}: duplicate candidates`);
+		const referenceExit = getMarker(reference.model, "Entry").CFrame.ToObjectSpace(
+			getMarker(reference.model, "Exit").CFrame,
+		);
+		for (const id of ids) {
+			const candidate = catalog.find((item) => item.id === id);
+			assert(candidate, `${recipe.id} slot ${index + 1}: unknown candidate ${id}`);
+			const exit = getMarker(candidate.model, "Entry").CFrame.ToObjectSpace(
+				getMarker(candidate.model, "Exit").CFrame,
+			);
+			assert(
+				exit.Position.sub(referenceExit.Position).Magnitude < 0.001 &&
+					exit.RightVector.sub(referenceExit.RightVector).Magnitude < 0.001 &&
+					exit.UpVector.sub(referenceExit.UpVector).Magnitude < 0.001,
+				`${recipe.id} slot ${index + 1}: incompatible candidate ${id}`,
+			);
+		}
+		return catalog.filter((item) => (referenceOnly ? item.id === slot.reference : ids.includes(item.id)));
+	});
+}
+
 @Service()
 export class LevelGeneratorService implements OnStart {
 	onStart() {
-		this.regenerate();
+		if (levelConfig.recipeId !== "") this.regenerateRecipe();
+		else this.regenerate();
+	}
+
+	public regenerateRecipe(
+		recipeId = levelConfig.recipeId,
+		seed = levelConfig.seed,
+		debug = levelConfig.debugVisualization,
+		referenceOnly = levelConfig.recipeReference,
+	) {
+		const recipe = getLevelRecipe(recipeId);
+		this.regenerate(seed, recipe.slots.size(), debug, recipe, referenceOnly);
 	}
 
 	public regenerate(
 		seed = levelConfig.seed,
 		moduleCount = levelConfig.moduleCount,
 		debug = levelConfig.debugVisualization,
+		recipe?: LevelRecipe,
+		referenceOnly = false,
 	) {
 		assert(seed >= 0 && seed <= 2147483647 && seed % 1 === 0, "Seed must be a nonnegative 32-bit integer");
 		assert(moduleCount >= 1 && moduleCount <= 100 && moduleCount % 1 === 0, "Invalid module count");
-		assert(levelConfig.maxAttemptsPerModule >= 1, "Retry limit must be positive");
+		assert(!recipe || moduleCount === recipe.slots.size(), "Module count must match recipe slots");
+		assert(levelConfig.maxSearchAttempts >= 1 && levelConfig.maxSearchAttempts % 1 === 0, "Invalid search budget");
+		assert(levelConfig.shortcutLandingInset >= 0, "Invalid shortcut landing inset");
 		const previous = workspace.FindFirstChild(containerName);
 		if (previous) {
 			assert(
@@ -115,26 +202,57 @@ export class LevelGeneratorService implements OnStart {
 		container.SetAttribute("Seed", seed);
 		container.SetAttribute("ModuleCount", moduleCount);
 		container.SetAttribute("DebugVisualization", debug);
+		if (recipe) {
+			container.SetAttribute("RecipeId", recipe.id);
+			container.SetAttribute("RecipeReference", referenceOnly);
+		}
 		const [ok, reason] = pcall(() => {
 			const catalog = getCatalog();
+			const slots = recipe ? recipeCatalogs(recipe, catalog, referenceOnly) : undefined;
 			const grid = new GridOccupancy(levelConfig.gridSize, levelConfig.gridOrigin);
+			const jumpProfile = currentJumpProfile(levelConfig.shortcutLandingInset);
 			const random = new Random(seed);
 			const firstEntry = new CFrame(0, 8, 40);
 			const start = landing("Start", firstEntry, -4, container);
 			grid.reserve(grid.cellsFor(start, false), "Start");
-			let nextEntry = firstEntry;
-			let previousId: string | undefined;
-			for (let index = 0; index < moduleCount; index++) {
-				const preferred = catalog.filter((item) => item.id !== previousId);
-				const fallback = catalog.filter((item) => item.id === previousId);
-				let placed = false;
-				for (let attempt = 0; attempt < levelConfig.maxAttemptsPerModule; attempt++) {
-					const pool = !preferred.isEmpty() ? preferred : fallback;
-					if (pool.isEmpty()) break;
-					const choice = random.NextInteger(0, pool.size() - 1);
-					const selected = pool[choice];
-					pool.remove(choice);
-					const candidate = align(selected, nextEntry, index + 1, debug);
+			const placed: RouteSection[] = [{ index: 0, surfaces: landingSurfaces(start) }];
+			let attempts = 0;
+			let backtracks = 0;
+			let budgetExceeded = false;
+			function search(
+				index: number,
+				nextEntry: CFrame,
+				limit: number,
+				preferForward: boolean,
+				previousId?: string,
+			): boolean {
+				if (index > moduleCount) {
+					const finish = landing("Finish", nextEntry, 4, container);
+					const cells = grid.cellsFor(finish, false);
+					if (!grid.canReserve(cells)) {
+						finish.Destroy();
+						return false;
+					}
+					if (hasShortcut({ index, surfaces: landingSurfaces(finish) }, placed, jumpProfile)) {
+						finish.Destroy();
+						return false;
+					}
+					grid.reserve(cells, "Finish");
+					return true;
+				}
+				for (const selected of candidateOrder(
+					slots ? slots[index - 1] : catalog,
+					previousId,
+					random,
+					preferForward,
+					index,
+				)) {
+					if (attempts >= limit) {
+						budgetExceeded = true;
+						return false;
+					}
+					attempts++;
+					const candidate = align(selected, nextEntry, index, debug);
 					const [aligned, cells] = pcall(() => grid.cellsFor(candidate.bounds));
 					if (!aligned) {
 						warn("Rejected module with invalid Bounds", selected.id, cells);
@@ -145,17 +263,42 @@ export class LevelGeneratorService implements OnStart {
 						candidate.model.Destroy();
 						continue;
 					}
+					const section: RouteSection = { index, surfaces: moduleSurfaces(candidate.model) };
+					if (hasShortcut(section, placed, jumpProfile)) {
+						candidate.model.Destroy();
+						continue;
+					}
 					grid.reserve(cells, candidate.model.Name);
 					candidate.model.Parent = container;
-					nextEntry = candidate.exit;
-					previousId = selected.id;
-					placed = true;
-					break;
+					placed.push(section);
+					if (search(index + 1, candidate.exit, limit, preferForward, selected.id)) return true;
+					placed.pop();
+					grid.release(cells, candidate.model.Name);
+					candidate.model.Destroy();
+					backtracks++;
+					if (budgetExceeded) return false;
 				}
-				assert(placed, `No valid module at segment ${index + 1}`);
+				return false;
 			}
-			const finish = landing("Finish", nextEntry, 4, container);
-			grid.reserve(grid.cellsFor(finish, false), "Finish");
+			const firstPassLimit = recipe
+				? levelConfig.maxSearchAttempts
+				: math.max(1, math.floor(levelConfig.maxSearchAttempts / 2));
+			let found = search(1, firstEntry, firstPassLimit, false);
+			let fallbackUsed = false;
+			if (!found && budgetExceeded && attempts < levelConfig.maxSearchAttempts) {
+				budgetExceeded = false;
+				fallbackUsed = true;
+				found = search(1, firstEntry, levelConfig.maxSearchAttempts, true);
+			}
+			assert(
+				found,
+				budgetExceeded
+					? `Search budget exhausted after ${attempts} candidates`
+					: `No valid route after ${attempts} candidates`,
+			);
+			container.SetAttribute("SearchAttempts", attempts);
+			container.SetAttribute("Backtracks", backtracks);
+			container.SetAttribute("FallbackSearch", fallbackUsed);
 		});
 		if (!ok) {
 			container.Destroy();

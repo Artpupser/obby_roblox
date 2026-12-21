@@ -52,4 +52,9 @@ export class GridOccupancy {
 		assert(this.canReserve(cells), `${owner} overlaps occupied grid cells`);
 		for (const cell of cells) this.occupied.set(cell, owner);
 	}
+
+	public release(cells: string[], owner: string) {
+		for (const cell of cells) assert(this.occupied.get(cell) === owner, `${owner} does not own ${cell}`);
+		for (const cell of cells) this.occupied.delete(cell);
+	}
 }

@@ -7,3 +7,6 @@
 - Implement requested changes, run available checks, and report actual results and blockers. Do not claim unperformed tests.
 - Ask before destructive changes, publishing, installing dependencies or modifying live player data.
 - Reply in Russian; keep code and AI configuration in English.
+- For level design, parkour modules, procedural
+  course generation and biomes, read and follow
+  `.codex/skills/level-design-skill.md`.
