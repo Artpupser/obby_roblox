@@ -87,6 +87,7 @@ export function Button(props: ButtonProps) {
 }
 
 interface AvatarProps {
+	outlineColor?: Color3;
 	userId?: number;
 	position: UDim2;
 	size: number;
@@ -109,7 +110,7 @@ export function Avatar(props: AvatarProps) {
 					: "",
 		},
 		corner(new UDim(0.5, 0)),
-		props.outline ? stroke(colors.cyan) : undefined,
+		props.outline ? stroke(props.outlineColor ?? colors.cyan) : undefined,
 	);
 }
 
@@ -137,6 +138,8 @@ export function Screen(props: ScreenProps) {
 }
 
 interface PanelProps extends React.PropsWithChildren {
+	background?: Color3;
+	outlineColor?: Color3;
 	width: number;
 	height: number;
 	scale: number;
@@ -151,11 +154,11 @@ export function ModalPanel(props: PanelProps) {
 			AnchorPoint: new Vector2(0.5, 0.5),
 			Position: UDim2.fromScale(0.5, 0.5),
 			Size: UDim2.fromOffset(props.width, props.height),
-			BackgroundColor3: colors.dark,
+			BackgroundColor3: props.background ?? colors.dark,
 			Active: true,
 		},
 		corner(props.radius ?? 18),
-		props.outline ? stroke(colors.slate) : undefined,
+		props.outline ? stroke(props.outlineColor ?? colors.slate) : undefined,
 		h("uiscale", { Scale: props.scale }),
 		props.children,
 	);

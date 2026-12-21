@@ -3,15 +3,21 @@ import { Avatar, corner, h, Label, stroke } from "./components";
 import { useAttributeUpdates } from "./hooks";
 
 const amber = Color3.fromRGB(255, 168, 85);
-const bronze = Color3.fromRGB(154, 96, 63);
-const ink = Color3.fromRGB(34, 24, 27);
-const cream = Color3.fromRGB(255, 233, 201);
+const bronze = Color3.fromRGB(165, 101, 64);
+const ink = Color3.fromRGB(16, 14, 18);
+const gradient = new ColorSequence([
+	new ColorSequenceKeypoint(0, Color3.fromRGB(53, 41, 43)),
+	new ColorSequenceKeypoint(0.24, Color3.fromRGB(30, 25, 29)),
+	new ColorSequenceKeypoint(0.86, Color3.fromRGB(19, 15, 20)),
+	new ColorSequenceKeypoint(1, Color3.fromRGB(24, 20, 24)),
+]);
 const center = new Vector2(0.5, 0.5);
 
-function caption(text: string, y: number, size: number, color: Color3) {
+function caption(text: string, y: number, size: number, color: Color3, font: Enum.Font = Enum.Font.GothamBold) {
 	return h(Label, {
 		text,
 		color,
+		font,
 		scaled: true,
 		textSize: size,
 		position: new UDim2(0, 4, y < 0 ? 1 : 0, y),
@@ -52,6 +58,32 @@ export function ProgressTower({ player, total, zone }: { player: Player; total: 
 		});
 		return () => connection.Disconnect();
 	}, [player, range ?? false, complete]);
+	const points = new Array<React.Element>();
+	for (let i = 0; i <= total; i++) {
+		points.push(
+			h(
+				"frame",
+				{
+					key: `Point${i}`,
+					AnchorPoint: center,
+					Position: UDim2.fromScale(0.5, 1 - i / total),
+					Size: UDim2.fromOffset(10, 10),
+					Rotation: 45,
+					BorderSizePixel: 0,
+					BackgroundColor3: i <= stage ? amber : bronze,
+				},
+				h("frame", {
+					key: "Inset",
+					AnchorPoint: center,
+					Position: UDim2.fromScale(0.5, 0.5),
+					Size: UDim2.fromOffset(6, 6),
+					BorderSizePixel: 0,
+					BackgroundColor3: Color3.fromRGB(23, 17, 28),
+					Visible: i !== stage,
+				}),
+			),
+		);
+	}
 	return h(
 		"frame",
 		{
@@ -59,15 +91,15 @@ export function ProgressTower({ player, total, zone }: { player: Player; total: 
 			AnchorPoint: new Vector2(1, 0.5),
 			Position: new UDim2(1, -10, 0.45, 0),
 			Size: UDim2.fromScale(0.16, 0.59),
-			BackgroundColor3: ink,
-			BackgroundTransparency: 0.08,
+			BackgroundColor3: new Color3(1, 1, 1),
 			BorderSizePixel: 0,
 		},
 		h("uisizeconstraint", { MinSize: new Vector2(76, 182), MaxSize: new Vector2(100, 430) }),
-		corner(12),
-		stroke(bronze, 2),
-		caption(zone, 6, 12, amber),
-		caption(complete ? "COMPLETE" : `STAGE ${stage}/${total}`, 22, 16, cream),
+		corner(11),
+		stroke(Color3.fromRGB(146, 110, 80)),
+		h("uigradient", { Color: gradient, Rotation: 90 }),
+		caption(zone, 4, 18, Color3.fromRGB(246, 229, 207), Enum.Font.Garamond),
+		caption(complete ? "COMPLETE" : `STAGE ${stage}/${total}`, 25, 14, Color3.fromRGB(230, 179, 124)),
 		h(
 			"frame",
 			{
@@ -75,43 +107,24 @@ export function ProgressTower({ player, total, zone }: { player: Player; total: 
 				AnchorPoint: new Vector2(0.5, 0),
 				Position: new UDim2(0.5, 0, 0, 65),
 				Size: new UDim2(0, 8, 1, -122),
-				BackgroundColor3: bronze,
+				BackgroundColor3: ink,
 				BorderSizePixel: 0,
 			},
-			h("frame", {
-				key: "Fill",
-				AnchorPoint: new Vector2(0, 1),
-				Position: UDim2.fromScale(0, 1),
-				Size: height.map((f) => UDim2.fromScale(1, f)),
-				BackgroundColor3: amber,
-				BorderSizePixel: 0,
-			}),
+			corner(4),
+			stroke(Color3.fromRGB(114, 85, 62)),
 			h(
 				"frame",
 				{
-					key: "Finish",
-					AnchorPoint: center,
-					Position: UDim2.fromScale(0.5, 0),
-					Size: UDim2.fromOffset(14, 14),
-					Rotation: 45,
-					BackgroundColor3: cream,
+					key: "Fill",
+					AnchorPoint: new Vector2(0, 1),
+					Position: UDim2.fromScale(0, 1),
+					Size: height.map((f) => UDim2.fromScale(1, f)),
+					BackgroundColor3: Color3.fromRGB(225, 154, 84),
 					BorderSizePixel: 0,
 				},
-				corner(2),
-				stroke(amber, 2),
+				corner(4),
 			),
-			h(
-				"frame",
-				{
-					key: "Start",
-					AnchorPoint: center,
-					Position: UDim2.fromScale(0.5, 1),
-					Size: UDim2.fromOffset(16, 16),
-					BackgroundColor3: amber,
-					BorderSizePixel: 0,
-				},
-				corner(8),
-			),
+			points,
 			h(
 				"frame",
 				{
@@ -135,7 +148,7 @@ export function ProgressTower({ player, total, zone }: { player: Player; total: 
 			BackgroundTransparency: 1,
 			Font: Enum.Font.GothamBold,
 			TextSize: 22,
-			TextColor3: amber,
+			TextColor3: Color3.fromRGB(247, 207, 158),
 			Text: height.map((f) => `${math.floor(f * 100)}%`),
 		}),
 	);

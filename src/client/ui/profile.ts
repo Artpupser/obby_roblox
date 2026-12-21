@@ -1,13 +1,14 @@
 import React from "@rbxts/react";
 import { useEventListener, useInterval } from "@rbxts/pretty-react-hooks";
-import { Avatar, Button, corner, h, Label, ModalPanel, Screen } from "./components";
+import { Avatar, Button, corner, h, Label, ModalPanel, Screen, stroke } from "./components";
 import { useAttributeUpdates, useScreenSize } from "./hooks";
 import { fitScale } from "./layout";
-import { colors } from "./theme";
+import { citadel, colors } from "./theme";
 
 const players = game.GetService("Players");
 const input = game.GetService("UserInputService");
 const world = game.GetService("Workspace");
+const { amber, bronze, cream } = citadel;
 
 function characterAt(point: Vector2) {
 	const camera = world.CurrentCamera;
@@ -39,10 +40,11 @@ function profileStat(title: string, value: string, x: number, color: Color3) {
 			key: title,
 			Position: UDim2.fromOffset(x, 154),
 			Size: UDim2.fromOffset(172, 76),
-			BackgroundColor3: colors.slate,
+			BackgroundColor3: citadel.row,
 		},
 		corner(12),
-		caption(title, 14, 9, 146, 14, colors.muted),
+		stroke(bronze),
+		caption(title, 14, 9, 146, 14, cream),
 		caption(value, 14, 31, 146, 23, color),
 	);
 }
@@ -136,8 +138,16 @@ export function PlayerProfile() {
 		{ name: "PlayerProfile", enabled: selected !== undefined, order: 10, screenRef },
 		h(
 			ModalPanel,
-			{ width: 396, height: 250, scale: fitScale(size.X, size.Y, 396, 250, 1.2), radius: 20, outline: true },
-			caption("PLAYER PROFILE", 22, 14, 240, 14, colors.cyan),
+			{
+				width: 396,
+				height: 250,
+				scale: fitScale(size.X, size.Y, 396, 250, 1.2),
+				radius: 20,
+				outline: true,
+				background: citadel.panel,
+				outlineColor: bronze,
+			},
+			caption("PLAYER PROFILE", 22, 14, 240, 14, amber),
 			h(Button, {
 				text: "×",
 				size: UDim2.fromOffset(44, 44),
@@ -153,12 +163,13 @@ export function PlayerProfile() {
 				position: UDim2.fromOffset(22, 51),
 				size: 84,
 				imageSize: 180,
+				outlineColor: amber,
 				outline: true,
 			}),
 			caption(selected?.DisplayName ?? "", 124, 65, 252, 23),
-			caption(selected ? "@" + selected.Name : "", 124, 99, 252, 15, colors.muted),
-			profileStat("Levels completed", levels, 20, colors.gold),
-			profileStat("Time played", time, 204, colors.cyan),
+			caption(selected ? "@" + selected.Name : "", 124, 99, 252, 15, cream),
+			profileStat("Levels completed", levels, 20, amber),
+			profileStat("Time played", time, 204, amber),
 		),
 	);
 }

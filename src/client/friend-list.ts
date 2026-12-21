@@ -1,9 +1,9 @@
 import React from "@rbxts/react";
 import { useDebounceEffect, useEventListener, useLatestCallback } from "@rbxts/pretty-react-hooks";
-import { Avatar, Button, corner, h, Label, ModalPanel, Screen } from "./ui/components";
+import { Avatar, Button, corner, h, Label, ModalPanel, Screen, stroke } from "./ui/components";
 import { useScreenSize } from "./ui/hooks";
 import { friendLayout, nextPageLimit } from "./ui/layout";
-import { colors } from "./ui/theme";
+import { citadel, colors } from "./ui/theme";
 import { friendListStatus, friendRowState } from "./ui/friend-state";
 
 const players = game.GetService("Players");
@@ -29,26 +29,36 @@ const FriendRow = React.memo((props: FriendRowProps) =>
 	h(
 		"frame",
 		{
-			BackgroundTransparency: 1,
+			BackgroundColor3: citadel.row,
+			BorderSizePixel: 0,
 			Size: UDim2.fromOffset(368, 56),
 			LayoutOrder: props.index,
 		},
-		h(Avatar, { userId: props.id, position: UDim2.fromOffset(2, 6), size: 44 }),
+		corner(12),
+		h(Avatar, {
+			userId: props.id,
+			position: UDim2.fromOffset(8, 8),
+			size: 40,
+			outline: true,
+			outlineColor: citadel.bronze,
+		}),
 		h(Label, {
 			text: "@" + props.username,
 			position: UDim2.fromOffset(58, 0),
-			size: UDim2.fromOffset(208, 56),
-			color: colors.light,
+			size: UDim2.fromOffset(198, 56),
+			color: citadel.cream,
 			font: Enum.Font.GothamMedium,
 			align: Enum.TextXAlignment.Left,
 			truncate: true,
 		}),
 		h(Button, {
 			text: props.status,
-			position: UDim2.fromOffset(272, 7),
+			position: UDim2.fromOffset(264, 7),
 			size: UDim2.fromOffset(96, 42),
 			disabled: props.disabled,
-			color: props.disabled ? colors.light : colors.cyan,
+			background: props.disabled ? citadel.panel : citadel.amber,
+			color: props.disabled ? citadel.muted : citadel.panel,
+			font: Enum.Font.GothamBold,
 			onActivated: () => props.onInvite(props.id),
 		}),
 	),
@@ -249,17 +259,26 @@ export function FriendList({ player, enabled, onClose }: FriendListProps) {
 		}),
 		h(
 			ModalPanel,
-			{ key: "Card", width: 408, height: layout.height, scale: layout.scale },
+			{
+				key: "Card",
+				width: 408,
+				height: layout.height,
+				scale: layout.scale,
+				background: citadel.panel,
+				outline: true,
+				outlineColor: citadel.bronze,
+			},
 			h(Label, {
 				text: heading,
 				position: UDim2.fromOffset(20, 8),
 				size: UDim2.fromOffset(300, 42),
 				textSize: 20,
-				color: colors.light,
+				color: citadel.amber,
 				align: Enum.TextXAlignment.Left,
 			}),
 			h(Button, {
 				text: "×",
+				color: citadel.cream,
 				position: UDim2.fromOffset(356, 7),
 				size: UDim2.fromOffset(44, 42),
 				transparency: 1,
@@ -274,15 +293,16 @@ export function FriendList({ player, enabled, onClose }: FriendListProps) {
 					Size: UDim2.fromOffset(376, 42),
 					Text: search,
 					PlaceholderText: "Search by username",
-					PlaceholderColor3: colors.muted,
-					BackgroundColor3: colors.slate,
-					TextColor3: colors.light,
+					PlaceholderColor3: citadel.muted,
+					BackgroundColor3: citadel.row,
+					TextColor3: citadel.cream,
 					TextSize: 16,
 					Font: Enum.Font.GothamMedium,
 					ClearTextOnFocus: false,
 					Change: { Text: (box: TextBox) => setSearch(box.Text) },
 				},
 				corner(),
+				stroke(citadel.bronze),
 			),
 			h(
 				"scrollingframe",
@@ -294,12 +314,12 @@ export function FriendList({ player, enabled, onClose }: FriendListProps) {
 					BackgroundTransparency: 1,
 					BorderSizePixel: 0,
 					ScrollBarThickness: 4,
-					ScrollBarImageColor3: colors.cyan,
+					ScrollBarImageColor3: citadel.amber,
 					ScrollingDirection: Enum.ScrollingDirection.Y,
 					AutomaticCanvasSize: Enum.AutomaticSize.Y,
 					CanvasSize: UDim2.fromOffset(0, 0),
 				},
-				h("uilistlayout", { SortOrder: Enum.SortOrder.LayoutOrder, Padding: new UDim(0, 2) }),
+				h("uilistlayout", { SortOrder: Enum.SortOrder.LayoutOrder, Padding: new UDim(0, 6) }),
 				visible.map((friend, index) => {
 					const here = players.GetPlayerByUserId(friend.Id) !== undefined;
 					const invited = sent.current.has(friend.Id);
@@ -316,6 +336,8 @@ export function FriendList({ player, enabled, onClose }: FriendListProps) {
 					? h(Button, {
 							key: "Status",
 							text: status,
+							background: citadel.row,
+							color: failed || more ? citadel.amber : citadel.muted,
 							size: UDim2.fromOffset(368, 42),
 							layoutOrder: 100000,
 							disabled: !failed && !more,

@@ -1,3 +1,12 @@
+export const citadel = {
+	panel: Color3.fromRGB(34, 24, 27),
+	row: Color3.fromRGB(48, 33, 33),
+	amber: Color3.fromRGB(255, 168, 85),
+	bronze: Color3.fromRGB(154, 96, 63),
+	cream: Color3.fromRGB(255, 233, 201),
+	muted: Color3.fromRGB(211, 183, 162),
+};
+
 export const colors = {
 	dark: Color3.fromRGB(18, 23, 42),
 	slate: Color3.fromRGB(36, 45, 73),
