@@ -6,6 +6,13 @@
 	],
 	"tree": {
 		"$className": "DataModel",
+		"ServerStorage": {
+			"$className": "ServerStorage",
+			"$ignoreUnknownInstances": true,
+			"SkyJungleArt": {
+				"$path": "assets/themes/jungle/models/sky-jungle-demo-kit-01.rbxm"
+			}
+		},
 		"ServerScriptService": {
 			"$className": "ServerScriptService",
 			"TS": {

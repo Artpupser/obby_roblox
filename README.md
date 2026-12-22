@@ -52,3 +52,20 @@ Select it with `recipeId: "Beginner_02"`. Its reference sequence is Straight, Up
 BalanceBeam, Up, PrecisionJump, Straight, Turn, Up, PrecisionJump. With `recipeReference: false`,
 slots 8 and 12 may use Zigzag instead of PrecisionJump; the introductory sequence, climbs,
 turns, balance beam, and Straight recovery section stay fixed.
+
+## Sky Jungle demo
+
+Open the existing place in Studio, run `npm.cmd run build`, sync `default.project.json` with Rojo,
+and press Play. The default configuration starts the full `Beginner_01` reference route at its
+Start island. Set `recipeReference: false` in `level-config.ts` to exercise seeded slot variations.
+Set `theme: "Default"` to run with prototype visuals.
+
+The [Sky Jungle model kit](assets/themes/jungle/models/sky-jungle-demo-kit-01.rbxm) backs the
+`ServerStorage.SkyJungleArt` mapping. It contains six visual module variants, the Start and Finish
+islands, and reusable background scenery. Keep the Studio-owned `ServerStorage.ModuleTemplates`
+folder in the place. Sky Jungle selects the matching module IDs from the kit and checks their
+connectors and bounds against the originals before placing them. The Sky Jungle variants include
+longer gaps along straight paths and balance beams that are 1.25 studs wide.
+
+The demo uses Roblox respawning at Start when a player falls below the route. The temple marks the
+Finish platform. This place currently has no functional checkpoints or finish rewards.

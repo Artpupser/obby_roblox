@@ -2,6 +2,7 @@ import { OnStart, Service } from "@flamework/core";
 import { GridOccupancy } from "../level-generation/grid-occupancy";
 import { levelConfig } from "../level-generation/level-config";
 import { getLevelRecipe, LevelRecipe } from "../level-generation/level-recipes";
+import { decorateSkyJungle, getSkyJungleVariant, LevelTheme, setSkyJungleWorld } from "../level-generation/sky-jungle";
 import {
 	currentJumpProfile,
 	hasShortcut,
@@ -171,9 +172,10 @@ export class LevelGeneratorService implements OnStart {
 		seed = levelConfig.seed,
 		debug = levelConfig.debugVisualization,
 		referenceOnly = levelConfig.recipeReference,
+		theme = levelConfig.theme,
 	) {
 		const recipe = getLevelRecipe(recipeId);
-		this.regenerate(seed, recipe.slots.size(), debug, recipe, referenceOnly);
+		this.regenerate(seed, recipe.slots.size(), debug, recipe, referenceOnly, theme);
 	}
 
 	public regenerate(
@@ -182,6 +184,7 @@ export class LevelGeneratorService implements OnStart {
 		debug = levelConfig.debugVisualization,
 		recipe?: LevelRecipe,
 		referenceOnly = false,
+		theme: LevelTheme = levelConfig.theme,
 	) {
 		assert(seed >= 0 && seed <= 2147483647 && seed % 1 === 0, "Seed must be a nonnegative 32-bit integer");
 		assert(moduleCount >= 1 && moduleCount <= 100 && moduleCount % 1 === 0, "Invalid module count");
@@ -198,6 +201,7 @@ export class LevelGeneratorService implements OnStart {
 
 		const container = new Instance("Model");
 		container.Name = containerName;
+		container.SetAttribute("LevelTheme", theme);
 		container.SetAttribute("Stage1POC", true);
 		container.SetAttribute("Seed", seed);
 		container.SetAttribute("ModuleCount", moduleCount);
@@ -207,12 +211,16 @@ export class LevelGeneratorService implements OnStart {
 			container.SetAttribute("RecipeReference", referenceOnly);
 		}
 		const [ok, reason] = pcall(() => {
-			const catalog = getCatalog();
+			const catalog = getCatalog().map(({ id, model }) => ({
+				id,
+				model: theme === "SkyJungle" ? getSkyJungleVariant(model, id) : model,
+			}));
 			const slots = recipe ? recipeCatalogs(recipe, catalog, referenceOnly) : undefined;
 			const grid = new GridOccupancy(levelConfig.gridSize, levelConfig.gridOrigin);
 			const jumpProfile = currentJumpProfile(levelConfig.shortcutLandingInset);
 			const random = new Random(seed);
-			const firstEntry = new CFrame(0, 8, 40);
+			// A grid-aligned vertical offset preserves all relative jumps and occupancy.
+			const firstEntry = new CFrame(0, theme === "SkyJungle" ? 224 : 8, 40);
 			const start = landing("Start", firstEntry, -4, container);
 			grid.reserve(grid.cellsFor(start, false), "Start");
 			const placed: RouteSection[] = [{ index: 0, surfaces: landingSurfaces(start) }];
@@ -299,6 +307,7 @@ export class LevelGeneratorService implements OnStart {
 			container.SetAttribute("SearchAttempts", attempts);
 			container.SetAttribute("Backtracks", backtracks);
 			container.SetAttribute("FallbackSearch", fallbackUsed);
+			if (theme === "SkyJungle") decorateSkyJungle(container, seed);
 		});
 		if (!ok) {
 			container.Destroy();
@@ -306,5 +315,6 @@ export class LevelGeneratorService implements OnStart {
 		}
 		previous?.Destroy();
 		container.Parent = workspace;
+		setSkyJungleWorld(theme === "SkyJungle" ? container : undefined);
 	}
 }
