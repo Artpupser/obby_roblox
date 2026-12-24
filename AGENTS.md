@@ -10,24 +10,20 @@
 
 ## Graphify
 
-Use Graphify for codebase navigation, architecture analysis,
-and dependency lookup when graphify-out/graph.json exists.
+Use Graphify for architecture and dependency navigation when its CLI and
+`graphify-out/graph.json` are available. Do not require Graphify for ordinary
+development or install it automatically.
 
-### Rules
-
-- Prefer targeted graph queries before broad source searches.
-- Use `graphify def`, `callers`, `callees`, `chain`,
-  `importers`, `tests`, and `outline` for structural lookups.
-- Use `graphify query` for cross-file analysis,
-  `graphify path` for relationships, and
-  `graphify explain` for specific concepts.
-- Never load the entire graph.json into context.
-- Read GRAPH_REPORT.md only for broad architecture reviews.
-- Read relevant source files and verify relationships before editing.
-- Verify Flamework dependency injection, decorators,
-  networking, components, and lifecycle methods in source code.
+- Prefer precise commands (`graphify def`, `callers`, `callees`, `chain`,
+  `importers`, `tests`, `outline`) or scoped `query`, `path`, `explain` requests.
+- Use targeted text search for literal text, unindexed or recently changed code,
+  and whenever Graphify is unavailable, stale or incomplete.
+- Never load the entire graph JSON, generated Luau or dependencies into the
+  model context. Read only relevant original source and use GRAPH_REPORT.md
+  only for broad architecture review.
+- Verify relationships, Flamework injection, decorators, networking,
+  components and lifecycle methods directly in source before editing.
 - Use existing skills and references for framework documentation.
-- Run `graphify update .` after modifying source code.
-- Fall back to normal code search if the graph is missing,
-  outdated, incomplete, or incorrect.
+- If Graphify is available and the local graph exists, run `graphify update .`
+  once after source changes; do not make a missing optional tool a blocker.
 - Use the Graphify skill when explicitly requested.
