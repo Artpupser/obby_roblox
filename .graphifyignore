@@ -1,0 +1,22 @@
+# Dependencies and generated files
+node_modules/
+out/
+include/
+flamework.build
+graphify-out/
+
+# Backups and configuration
+backups/
+.git/
+.vscode/
+.codex/
+
+# Documentation
+*.md
+*.pdf
+
+# Sensitive files
+.env
+.env.*
+*.pem
+*.key

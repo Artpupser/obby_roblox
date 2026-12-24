@@ -12,7 +12,12 @@
     "ai:stats": "node scripts/ai-context.cjs stats",
     "ai:bench": "node scripts/ai-context.cjs bench",
     "ai:test": "node --test scripts/ai-context.test.cjs",
-    "ui:test": "node --test scripts/ui.test.cjs"
+    "ui:test": "node --test scripts/ui.test.cjs",
+    "graph:setup": "uv tool install --python 3.12 graphifyy",
+    "graph:build": "graphify extract . --code-only && graphify cluster-only . --no-label",
+    "graph:update": "graphify update .",
+    "graph:hooks": "graphify hook install",
+    "graph:status": "graphify hook status"
   },
   "keywords": [],
   "author": "",

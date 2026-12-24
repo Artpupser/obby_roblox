@@ -3,3 +3,6 @@
 /include
 *.tsbuildinfo
 flamework.build
+
+# Graphify generated files
+graphify-out/
