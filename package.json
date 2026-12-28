@@ -14,7 +14,10 @@
     "graph:update": "graphify update .",
     "graph:hooks": "graphify hook install",
     "graph:status": "graphify hook status",
-    "graph:bench": "graphify benchmark"
+    "graph:bench": "graphify benchmark",
+    "setup:rtk": "node scripts/setup-rtk.js",
+    "rtk:hook": "rtk init -g --codex",
+    "rtk:stats": "rtk gain"
   },
   "keywords": [],
   "author": "",

@@ -27,3 +27,13 @@ development or install it automatically.
 - If Graphify is available and the local graph exists, run `graphify update .`
   once after source changes; do not make a missing optional tool a blocker.
 - Use the Graphify skill when explicitly requested.
+
+## RTK - Token Optimization
+
+- Prefer RTK for supported terminal commands when available.
+- Use RTK for Git operations, searches, builds, tests and linting.
+- Use raw output when detailed diagnostics are required.
+- If RTK is unavailable, use standard terminal commands.
+- Do not install RTK without developer approval.
+- Continue using Graphify for architecture and dependency analysis.
+- Do not modify project code solely to accommodate RTK.
